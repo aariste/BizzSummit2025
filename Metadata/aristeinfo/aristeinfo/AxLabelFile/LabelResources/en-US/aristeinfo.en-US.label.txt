@@ -1,0 +1,4 @@
+﻿CustomerNameAgentManager=Customer Name Agent Manager
+NewLabel0=Label files created on 06/07/2025 14:00:10 for label file Id aristeinfo and language en-US
+ ;Label file comment - see above label
+SalesInvoiceAgentManager=Sales Invoice Agent Manager

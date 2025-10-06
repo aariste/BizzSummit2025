@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AASSalesInvoiceAgentCustomAPI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Custom API class to generate and retrieve sales invoice PDF documents
+/// </summary>
+/// <remarks>
+/// This API allows external systems to request sales invoice documents by providing
+/// a sales order number. It generates a PDF of the invoice and returns a temporary
+/// download link. The API implements the ICustomAPI interface and is exposed as
+/// an AI plugin operation.
+/// </remarks>
+[CustomAPI('Get sales invoice for the current company', 'Returns a download link for a sales invoice Id')]
+[AIPluginOperation]
+[DataContract]
+public class AASSalesInvoiceAgentCustomAPI implements ICustomAPI
+{
+    private CompanyId companyId;
+    private SalesId salesId;
+    private str downloadLink;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmCompanyId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the company ID for the invoice lookup
+    /// </summary>
+    /// <param name="_companyId">The company identifier</param>
+    /// <returns>The current company ID value</returns>
+    [
+        CustomAPIRequestParameter('The current company', false),
+        DataMember("companyId")
+    ]
+    public CompanyId parmCompanyId(CompanyId _companyId = companyId)
+    {
+        companyId = _companyId;
+        return companyId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmSalesId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the sales order number
+    /// </summary>
+    /// <param name="_salesId">The sales order number to find the invoice for</param>
+    /// <returns>The current sales order ID value</returns>
+    [
+        CustomAPIRequestParameter('The sales order number', true),
+        DataMember("salesId")
+    ]
+    public SalesId parmSalesId(SalesId _salesId = salesId)
+    {
+        salesId = _salesId;
+        return salesId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmDownloadLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the download link for the generated invoice PDF
+    /// </summary>
+    /// <param name="_downloadLink">The temporary download link</param>
+    /// <returns>The current download link value</returns>
+    [
+        CustomAPIResponseProperty('The downloadLink'),
+        DataMember("downloadLink")
+    ]
+    public str parmDownloadLink(str _downloadLink = downloadLink)
+    {
+        downloadLink = _downloadLink;
+        return downloadLink;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Executes the API logic to generate the invoice PDF and create a download link
+    /// </summary>
+    /// <param name="_args">Arguments passed to the method</param>
+    /// <remarks>
+    /// This method performs a company context switch if specified, finds the invoice
+    /// journal for the given sales order, generates a PDF report, and stores it in
+    /// temporary storage with a download link.
+    /// </remarks>
+    [Hookable(false)]
+    public void run(Args _args)
+    {
+        changecompany(this.parmCompanyId())
+        {
+            CustInvoiceJour invoice = CustInvoiceJour::findFromSalesId(this.parmSalesId());
+        
+            if (invoice)
+            {
+                var link = this.printReportAndGetLink(invoice);
+
+                this.parmDownloadLink(link);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>printReportAndGetLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates a PDF report for the specified invoice and returns a temporary download link
+    /// </summary>
+    /// <param name="_custInvoiceJour">The customer invoice journal record</param>
+    /// <returns>A temporary download link for the generated PDF, or empty string on failure</returns>
+    /// <remarks>
+    /// This method uses the SSRS reporting framework to generate a PDF of the sales invoice.
+    /// It configures the report controller, renders the report to a byte array, and uploads
+    /// it to temporary storage. Note that this implementation uses SRSProxy which is an
+    /// internal API and may not be supported in all scenarios.
+    /// </remarks>
+    private str printReportAndGetLink(CustInvoiceJour _custInvoiceJour)
+    {
+        // Validate input
+        if (!_custInvoiceJour)
+        {
+            return '';
+        }
+
+        str link = '';
+
+        try
+        {
+            // Setup report controller
+            SrsReportRunController controller = new SrsReportRunController();
+            controller.parmReportName(ssrsReportStr(SalesInvoice, Report));
+            controller.parmShowDialog(false);
+            controller.parmExecutionMode(SysOperationExecutionMode::Synchronous);
+
+            SalesInvoiceContract salesInvoiceContract = new SalesInvoiceContract();
+            salesInvoiceContract.parmRecordId(_custInvoiceJour.RecId);
+            controller.parmReportContract().parmRdpContract(salesInvoiceContract);
+            controller.parmReportContract().parmReportExecutionInfo(new SRSReportExecutionInfo());
+            controller.parmReportContract().parmReportServerConfig(SRSConfiguration::getDefaultServerConfiguration());
+
+            // Configure print settings
+            SRSPrintDestinationSettings settings = controller.parmReportContract().parmPrintSettings();
+            settings.printMediumType(SRSPrintMediumType::File);
+            settings.fileFormat(SRSReportFileFormat::PDF);
+            settings.parmFileName(_custInvoiceJour.InvoiceId + '.PDF');
+
+            // Prepare report parameters
+            SRSReportRunService srsReportRunService = new SrsReportRunService();
+            srsReportRunService.preRunReport(controller.parmReportContract());
+            Map reportParametersMap = srsReportRunService.createParamMapFromContract(controller.parmReportContract());
+            Microsoft.Dynamics.AX.Framework.Reporting.Shared.ReportingService.ParameterValue[] parameterValueArray = SrsReportRunUtil::getParameterValueArray(reportParametersMap);
+
+            // WARNING: SRSProxy is internal and not recommended for custom code
+            SRSProxy srsProxy = SRSProxy::constructWithConfiguration(controller.parmReportContract().parmReportServerConfig());
+            System.Byte[] reportBytes = srsProxy.renderReportToByteArray(controller.parmReportContract().parmReportPath(),
+                                                                            parameterValueArray,
+                                                                            settings.fileFormat(),
+                                                                            settings.deviceInfo());
+
+            if (reportBytes)
+            {
+                using (System.IO.MemoryStream memoryStream = new System.IO.MemoryStream(reportBytes))
+                {
+                    link = File::SendFileToTempStore(memoryStream,
+                                                        _custInvoiceJour.InvoiceId + '.PDF',
+                                                        classStr(FileUploadTemporaryStorageStrategy),
+                                                        true);
+                }
+            }
+        }
+        catch (Exception::Error)
+        {
+            link = '';
+        }
+
+        return link;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

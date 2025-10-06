@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AASPurchTableConfirmAction</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using System.ComponentModel.Composition;
+
+[DataContract]
+[ExportMetadata(formStr(PurchTable), identifierStr(FormName))]
+[Export(identifierStr(Microsoft.Dynamics.AX.Application.SysCopilotChatAction))]
+[
+    SysCopilotChatActionDefinition(identifierStr(MS.PA.AAS.AP.AASPurchTableConfirm),
+        'Confirm a purchase order',
+        'Confirms an open purchase order',
+        menuItemActionStr(AASPurchTableConfirmAction), MenuItemType::Action)
+]
+
+public class AASPurchTableConfirmAction extends SysCopilotChatAction
+{
+    private PurchId purchId;
+    private boolean hasError;
+    private str errorMessage;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmPurchId</Name>
+				<Source><![CDATA[
+    [   
+        DataMember('purchaseOrderNumber'),
+        SysCopilotChatActionInputParameter('The purchase order number of the PO you want to confirm.', true)
+    ]
+    public PurchId parmPurchId(PurchId _purchId = purchId)
+    {
+        purchId = _purchId;
+        return purchId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmHasError</Name>
+				<Source><![CDATA[
+    [   
+        DataMember('hasError'),
+        SysCopilotChatActionOutputParameter('Indicates whether there was an error during the confirmation process.')
+    ]
+    public boolean parmHasError(boolean _hasError = hasError)
+    {
+        hasError = _hasError;
+        return hasError;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmErrorMessage</Name>
+				<Source><![CDATA[
+    [   
+        DataMember('errorMessage'),
+        SysCopilotChatActionOutputParameter('The error message if there was an error during the confirmation process.')
+    ]
+    public str parmErrorMessage(str _errorMessage = errorMessage)
+    {
+        errorMessage = _errorMessage;
+        return errorMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>executeAction</Name>
+				<Source><![CDATA[
+    public void executeAction(SysCopilotChatActionDefinitionAttribute _actionDefinition, Object _context)
+    {
+        super(_actionDefinition, _context);
+
+        try
+        {
+            PurchTable purchTable = PurchTable::find(this.parmPurchId());
+
+            if (purchTable.DocumentState != VersioningDocumentState::Approved)
+            {   
+                throw error(strfmt('Purchase order %1 is not in an approved state and cannot be confirmed.', this.parmPurchId()));
+            }
+
+            PurchFormLetter purchFormLetter = PurchFormLetter::construct(DocumentStatus::PurchaseOrder);
+
+            PurchaseOrderId purchOrderDocNum = strFmt('%1-%2', this.parmPurchId(), VendPurchOrderJour::numberOfPurchaseOrderVersions(purchTable) + 1);
+
+            purchFormLetter.update(purchTable, purchOrderDocNum);
+
+            FormRun formRun = _context as FormRun;
+
+            if (formRun)
+            {
+                formRun.dataSource(formDataSourceStr(PurchTable, PurchTable)).research(true);
+            }
+        }
+        catch (Exception::Error)
+        {
+            this.parmHasError(true);
+            this.parmErrorMessage(AASPurchTableConfirmAction::getInfolog());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getInfolog</Name>
+				<Source><![CDATA[
+    private static str getInfolog()
+    {
+        SysInfologEnumerator enumerator;
+        SysInfologMessageStruct msgStruct;
+        Exception exception;
+        str error;
+
+        enumerator = SysInfologEnumerator::newData(infolog.copy(1, infolog.num()));
+
+        while(enumerator.moveNext())
+        {
+            msgStruct = new SysInfologMessageStruct(enumerator.currentMessage());
+            exception = enumerator.currentException();
+            error = strfmt('%1 %2', error, msgStruct.message());
+        }
+
+        return error;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

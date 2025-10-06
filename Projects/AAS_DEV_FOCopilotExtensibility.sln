@@ -1,0 +1,29 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36401.2
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FC65038C-1B2F-41E1-A629-BED71D161FFF}") = "AI Tools (USR) [aristeinfo]", "AAS_DEV_FOCopilotExtensibility\AI Tools.rnrproj", "{BFB57916-1819-4C68-832F-21B0C3A7281C}"
+EndProject
+Project("{FC65038C-1B2F-41E1-A629-BED71D161FFF}") = "Client plugins (USR) [aristeinfo]", "AAS_DEV_FOCopilotExtensibility\Client plugins\Client plugins.rnrproj", "{36D772EF-8877-4F92-8AFF-41D7BB81AD5A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BFB57916-1819-4C68-832F-21B0C3A7281C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BFB57916-1819-4C68-832F-21B0C3A7281C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36D772EF-8877-4F92-8AFF-41D7BB81AD5A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36D772EF-8877-4F92-8AFF-41D7BB81AD5A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {E3BB31B7-1455-45B6-8C54-C82A8408F795}
+	EndGlobalSection
+	GlobalSection(CRMSolutionProperties) = preSolution
+		SolutionIsBoundToCRM = True
+	EndGlobalSection
+EndGlobal
